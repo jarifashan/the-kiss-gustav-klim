@@ -3,8 +3,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Kiss</title>
 <style>html,body{margin:0;height:100%;background:#0b0905;display:flex;align-items:center;justify-content:center}
-canvas{width:min(100vw,calc(100vh*1.773));aspect-ratio:1080/609}</style></head>
-<body><canvas id="c" width="1080" height="609"></canvas>
+canvas{width:min(100vw,calc(100vh*1.773));aspect-ratio:1080/609;image-rendering:auto}</style></head>
+<body><canvas id="c"></canvas>
 <script>
 const C=216,ROWS=87,CW=5,CH=7,AW=1080,AH=609,N=C*ROWS,DUR=46;
 const g=document.getElementById('c').getContext('2d');
@@ -42,10 +42,10 @@ each((x,y,X,Y)=>{const i=y*C+x,nb=(a,b)=>a<0||b<0||a>=C||b>=ROWS||!BELL[b*C+a];
   EDGE[i]=BELL[i]&&(nb(x-1,y)||nb(x+1,y)||nb(x,y-1)||nb(x,y+1))?1:0;
   if(BELL[i]&&!EDGE[i]){const bd=Y<190?532:532+(Y-190)*.1;ROBE[i]=X<bd?1:0;DRESS[i]=X>=bd&&Y>=185?1:0}});
 const GOLDCH="o0@@0o~",FL=['.',',',':',';',"'"],BLADE="||i'l|",BLOOM="@o*x+O8";
-const SKIN=[[238,208,190],[226,190,172],[246,220,204]],GRN=[[46,130,48],[70,160,50],[30,100,40],[110,170,60]],
+const SKIN=[[246,214,190],[236,196,170],[252,226,206]],GRN=[[46,130,48],[70,160,50],[30,100,40],[110,170,60]],
 FLW=[[210,40,60],[230,90,140],[240,210,60],[70,110,220],[250,250,250],[170,70,190]];
 /* 1 - gold leaf background: darker and squarer on the right, glittery gold on the left */
-each((x,y,X,Y)=>{const p=hash(x/7|0,y/4|0),h=hash(y,x),L=X<640;if(h>.62+.38*p)return;
+each((x,y,X,Y)=>{const p=hash(x/7|0,y/4|0),h=hash(y,x),L=X<640;if(h>.85+.15*p)return;
   const k=L?(.65+.6*p)*(.8+.3*Math.sin(X/60+Y/80)):p>.8?.8:.28+.25*p;
   put(0,x,y,FL[hash(x+17,y+3)*5|0],L?[215,165,55]:[150,120,45],h*5,k)});
 /* 2 - the flower meadow, growing up from the bottom */
@@ -56,7 +56,7 @@ each((x,y,X,Y)=>{if(!(Y>(X<410?522-X*.23:428+hash(x,3)*5)&&X<735+(Y-430)*.03+has
 /* 3 - the golden mass of the figures, poured down from the top */
 each((x,y,X,Y)=>{const i=y*C+x;if(!BELL[i])return;const h=hash(y,x),ts=11+Y/500*7+h*.8;
   if(EDGE[i])return put(2,x,y,'|',[255,238,170],ts,1.2);
-  put(2,x,y,GOLDCH[Math.min(6,(.55*hash(x+17,y+3)+.3*hash(x/3|0,y/2|0))*7|0)],ROBE[i]?[255,205,70]:[255,212,72],ts,1.15+.4*hash(x*5,y))});
+  put(2,x,y,GOLDCH[Math.min(6,(.55*hash(x+17,y+3)+.3*hash(x/3|0,y/2|0))*7|0)],ROBE[i]?[238,178,40]:[248,190,46],ts,1.15+.4*hash(x*5,y))});
 /* 4 - his robe: spirals, then black / white / silver tiles one by one */
 for(let i=0,ts=17;i<70;i++){const cx=410+hash(i,1)*125,cy=80+hash(i,2)*400,r=6+hash(i,3)*7;
   if(!ROBE[(cy/CH|0)*C+(cx/CW|0)])continue;ts+=.07;
@@ -94,31 +94,28 @@ P(3,562,38,50,37,0,"@o8%",[[14,36,22],[22,70,36],[8,20,12],[60,140,60]],39.5,.9)
 for(let i=0;i<14;i++){const x0=565+i*11.5+hash(i,8)*6,len=120+hash(i,9)*80;
   for(let yy=408;yy<408+len;yy+=CH)put(4,(x0+9*Math.sin(yy/27+i*1.3))/CW,yy/CH,((yy/CH|0)+i)%2?'(':')',[228,188,58],40+i*.25+(yy-408)/90,1.25)}
 const SP=Array.from({length:130},(_,i)=>[hash(i,1)*C,hash(i,2)*ROWS,hash(i,3)*6.28,hash(i,4)*6]);
-/* ---- render ---- */
-const IDX=new Uint8Array(N),RGB=new Float32Array(N*3);
-const art=document.createElement('canvas');art.width=AW;art.height=AH;const ag=art.getContext('2d'),img=ag.createImageData(AW,AH),
-d8=img.data,d32=new Uint32Array(d8.buffer),gl=document.createElement('canvas');gl.width=C;gl.height=ROWS;
-const gg=gl.getContext('2d'),gimg=gg.createImageData(C,ROWS);
+/* ---- render: 2x resolution, solid colour under every character, no blur ---- */
+const S=2,SW=AW*S,CWP=CW*S,CHP=CH*S;
+const cvs=document.getElementById('c');cvs.width=SW;cvs.height=AH*S;
+const img=g.createImageData(SW,AH*S),d32=new Uint32Array(img.data.buffer);
+const pk=(r,g,b)=>(0xFF000000|(b>255?255:b)<<16|(g>255?255:g)<<8|(r>255?255:r))>>>0;
 function render(now){
   d32.fill(0xFF040709);
   for(let i=0;i<N;i++){let a=-1,b=-1;
     for(let l=4;l>=0;l--){const j=l*N+i;if(TS[j]<=now){if(a<0)a=j;else{b=j;break}}}
-    if(a<0)continue;const age=now-TS[a],f=ease(age/.8),fl=1+1.1*Math.exp(-age*2.2),sh=1+.07*Math.sin(now*2.3+i*.7);
+    if(a<0)continue;const age=now-TS[a],f=ease(age/.9),fl=1+.8*Math.exp(-age*2.2),sh=1+.05*Math.sin(now*2.3+i*.7);
     let gi=GL[a],r=COL[a*3],gr=COL[a*3+1],bl=COL[a*3+2];
     if(f<1&&b>=0){if(f<.5)gi=GL[b];r=COL[b*3]*(1-f)+r*f;gr=COL[b*3+1]*(1-f)+gr*f;bl=COL[b*3+2]*(1-f)+bl*f}else{r*=f;gr*=f;bl*=f}
-    IDX[i]=gi;const m=fl*sh;RGB[i*3]=r*m;RGB[i*3+1]=gr*m;RGB[i*3+2]=bl*m}
-  SP.forEach(([x,y,ph,t0])=>{if(now<t0)return;const s=Math.max(0,Math.sin(now*2+ph))**2,i=(y|0)*C+(x|0);
-    if(s>.15){IDX[i]=GI['*'];RGB[i*3]=255*(.4+s);RGB[i*3+1]=240*(.4+s);RGB[i*3+2]=200*(.4+s)}});
-  for(let cy=0;cy<ROWS;cy++)for(let cx=0;cx<C;cx++){const i=cy*C+cx,gi=IDX[i];if(!gi)continue;
-    const r=RGB[i*3],gr=RGB[i*3+1],b=RGB[i*3+2],p=PX[gi];
-    for(let j=0;j<p.length;j+=2){const o=((cy*CH+p[j])*AW+cx*CW+p[j+1])*4;d8[o]=r+9;d8[o+1]=gr+7;d8[o+2]=b+4}
-    const dn=Math.sqrt(COV[gi])*1.25,q=i*4;gimg.data[q]=Math.max(0,r*dn-105)*.7;gimg.data[q+1]=Math.max(0,gr*dn-105)*.7;
-    gimg.data[q+2]=Math.max(0,b*dn-105)*.7;gimg.data[q+3]=255}
-  ag.putImageData(img,0,0);gg.putImageData(gimg,0,0);g.drawImage(art,0,0);
-  g.save();g.globalCompositeOperation='lighter';g.filter='blur(4px)';g.drawImage(gl,0,0,AW,AH);g.restore();
-  IDX.fill(0);RGB.fill(0)}
+    const m=fl*sh;r*=m;gr*=m;bl*=m;
+    const cx=i%C,cy=i/C|0,base=cy*CHP*SW+cx*CWP,dim=pk(r*.5+4|0,gr*.5+4|0,bl*.5+4|0),full=pk(r+9|0,gr+7|0,bl+4|0);
+    for(let yy=0;yy<CHP;yy++){const o=base+yy*SW;for(let xx=0;xx<CWP;xx++)d32[o+xx]=dim}
+    const p=PX[gi];for(let j=0;j<p.length;j+=2){const o=base+p[j]*S*SW+p[j+1]*S;d32[o]=d32[o+1]=d32[o+SW]=d32[o+SW+1]=full}}
+  SP.forEach(([x,y,ph,t0])=>{if(now<t0)return;const s=Math.max(0,Math.sin(now*2+ph))**2;if(s<.2)return;
+    const base=((y|0)*CHP+CHP/2)*SW+(x|0)*CWP+CWP/2,v=pk(255,240*(.5+s/2)|0,200*(.5+s/2)|0);
+    for(let k=-3;k<=3;k++){d32[base+k]=v;d32[base+k*SW]=v}});
+  g.putImageData(img,0,0)}
 let clock=0,last=performance.now(),paused=false;
-function loop(ts){requestAnimationFrame(loop);const dt=Math.min((ts-last)/1000,.1);last=ts;if(!paused)clock+=dt;if(clock>DUR+5)clock=0;render(Math.min(clock,DUR+3)*1)}
-document.getElementById('c').onclick=()=>clock=0;window.__seek=t=>{paused=true;clock=t;render(t)};
+function loop(ts){requestAnimationFrame(loop);const dt=Math.min((ts-last)/1000,.1);last=ts;if(!paused)clock+=dt;render(clock)}
+cvs.onclick=()=>clock=0;window.__seek=t=>{paused=true;clock=t;render(t)};
 requestAnimationFrame(loop);
 </script></body></html>
